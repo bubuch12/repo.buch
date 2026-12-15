@@ -471,12 +471,25 @@ async function dbInit(){
   }catch(e){sy("⚠");throw e}
 }
 var SBS=null;try{SBS=JSON.parse(localStorage.getItem("accords:sb"))}catch(e){}
-function sbOn(){return!!(window.SB&&SB.url&&SB.key)}
-async function sbAuth(path,body){var r=await fetch(SB.url+"/auth/v1/"+path,{method:"POST",headers:{apikey:SB.key,"Content-Type":"application/json"},body:JSON.stringify(body)}),j=await r.json();if(!r.ok)throw new Error(j.msg||j.error_description||j.message||"Erreur");return j}
+function sbOn(){return!!(window.SB&&SUPABASE_CONFIG.url&&SUPABASE_CONFIG.key)}
+async function sbAuth(path,body){
+  var r=await fetch(SUPABASE_CONFIG.url+"/auth/v1/"+path,{
+    method:"POST",
+    headers:{
+      apikey:SUPABASE_CONFIG.key,
+      "Content-Type":"application/json"
+    },
+    body:JSON.stringify(body)
+  }),
+  j=await r.json();
+
+  if(!r.ok)throw new Error(j.msg||j.error_description||j.message||"Erreur");
+  return j;
+}
 function sbSet(j){if(j&&j.access_token){SBS={access_token:j.access_token,refresh_token:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,uid:(j.user&&j.user.id)||(SBS&&SBS.uid),email:(j.user&&j.user.email)||(SBS&&SBS.email)};try{localStorage.setItem("accords:sb",JSON.stringify(SBS))}catch(e){}}}
 async function sbTok(){if(!SBS)throw new Error("Non connecté");if(Date.now()>SBS.exp)sbSet(await sbAuth("token?grant_type=refresh_token",{refresh_token:SBS.refresh_token}));return SBS.access_token}
-async function sbReq(m,path,body,extra){var h={apikey:SB.key,Authorization:"Bearer "+await sbTok(),"Content-Type":"application/json"};if(extra)for(var k in extra)h[k]=extra[k];
-  var r=await fetch(SB.url+"/rest/v1/"+path,{method:m,headers:h,body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return m==="GET"?r.json():null}
+async function sbReq(m,path,body,extra){var h={apikey:SUPABASE_CONFIG.key,Authorization:"Bearer "+await sbTok(),"Content-Type":"application/json"};if(extra)for(var k in extra)h[k]=extra[k];
+  var r=await fetch(SUPABASE_CONFIG.url+"/rest/v1/"+path,{method:m,headers:h,body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return m==="GET"?r.json():null}
 function sbCol(){return{doc:function(k){return{set:function(d){return sbReq("POST","docs?on_conflict=user_id,key",[{user_id:SBS.uid,key:k,data:d,u:d.u||Date.now()}],{Prefer:"resolution=merge-duplicates,return=minimal"})}}}}}
 function syncBox(){
   if(!sbOn())return '<div class="er"><b>Synchronisation non configurée</b>Renseigne l’adresse et la clé du projet dans le fichier config.js du site.</div>';

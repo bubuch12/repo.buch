@@ -209,17 +209,20 @@ body.scene .nl{color:#ffd23f}
 <header id="hd"></header>
 <main id="app"></main>
 <div id="bar" class="bar" hidden></div><div id="bh" onclick="bshow()"><i></i></div>
+<script src="config.js"></script>
 <script>
 var KEY="accords:songs", songs=[], mem=null;
 function load(){try{var r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return mem}
 function persist(){mem=songs;try{localStorage.setItem(KEY,JSON.stringify(songs))}catch(e){}}
 var SG={},dq={},rq={},tm=null,col=null,lcol=null,lq=0,syT='';
+try{rq=JSON.parse(localStorage.getItem("accords:rq"))||{}}catch(e){}
+function prq(){try{localStorage.setItem("accords:rq",JSON.stringify(rq))}catch(e){}}
 function sj(s){return JSON.stringify(Object.assign({},s,{u:0}))}
 function sgAll(){SG={};songs.forEach(function(s){SG[s.id]=sj(s)})}
 function save(){var d=Date.now(),seen={};
   songs.forEach(function(s){seen[s.id]=1;var j=sj(s);if(SG[s.id]!==j){s.u=d;SG[s.id]=j;dq[s.id]=1;delete rq[s.id]}});
   Object.keys(SG).forEach(function(k){if(!seen[k]){delete SG[k];delete dq[k];rq[k]=1}});
-  persist();sched()}
+  prq();persist();sched()}
 function sched(){if(tm)clearTimeout(tm);tm=setTimeout(flush,700)}
 songs=load()||[{id:1,title:"Exemple : Chanson d’essai",text:"[Intro]\n[Am]  [G]  [C]  [F]\n\n[Couplet]\n[Am]Je joue de la gui[G]tare depuis [C]peu de temps\n[Am]Mais je chante déjà [G]pour mes [C]amis\n\n[Refrain]\n[F]Tourne la page, [C]change d’accord\n[G]Et la chanson [Am]continue encore"}];
 var PRE=[
@@ -275,7 +278,7 @@ function esc(s){return s.replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&l
 
 function list(){
   stop();mstop();wlOff();ctx=null;cur=null;$("bar").hidden=true;var pp=$("pop");if(pp)pp.hidden=true;
-  $("hd").innerHTML='<h1>🎸 Accords <small id="sy" style="color:var(--mute);font-size:13px">'+syT+'</small></h1><button onclick="lsts()">☰ Listes</button><button onclick="backup()">💾</button><button class="p" onclick="edit()">+ Nouvelle</button>';
+  $("hd").innerHTML='<h1>🎸 Accords <small id="sy" onclick="backup()" style="color:var(--mute);font-size:13px;cursor:pointer">'+syT+'</small></h1><button onclick="lsts()">☰ Listes</button><button onclick="backup()">💾</button><button class="p" onclick="edit()">+ Nouvelle</button>';
   var h=songs.length?"":'<p class="empty">Aucune chanson. Appuie sur « Nouvelle ».</p>';
   h+='<div id="sl">'+slist("")+'</div>';
   h='<input id="q" type="search" placeholder="Chercher dans mes chansons (titre, artiste)" oninput="lk()" onfocus="qf()"><div class="fl"><button data-f="all" class="on" onclick="setF(this.dataset.f)">Toutes</button><button data-f="fav" onclick="setF(this.dataset.f)">♥ Favoris</button><button data-f="tw" onclick="setF(this.dataset.f)">🎯 À travailler</button><select id="so2" onchange="srt=this.value;lk()"><option value="title">Titre A→Z</option><option value="ar">Artiste A→Z</option><option value="new">Plus récentes</option><option value="fav">Favoris d’abord</option></select></div><div id="rc">'+resumeCard()+'</div>'+h;
@@ -385,8 +388,8 @@ function mtog(){mi?mstop():mstart()}
 function bpm(d){var b=Math.max(30,Math.min(240,(+cur.bp||90)+d));cur.bp=b;save();$("bpv").textContent=b;if(mi)mstart()}
 function backup(){
   stop();mstop();wlOff();$("bar").hidden=true;
-  $("hd").innerHTML='<button onclick="list()">←</button><h1>Sauvegarde</h1>';
-  $("app").innerHTML='<p class="hint">Tes chansons ne sont enregistrées que dans ce navigateur. Copie le texte ci-dessous et garde-le (notes, mail, message à toi-même). Pour restaurer ou passer sur un autre téléphone, colle-le dans « Importer ».</p>'
+  $("hd").innerHTML='<button onclick="list()">←</button><h1>Synchro &amp; sauvegarde</h1>';
+  $("app").innerHTML=syncBox()+'<p class="hint">Tes chansons ne sont enregistrées que dans ce navigateur. Copie le texte ci-dessous et garde-le (notes, mail, message à toi-même). Pour restaurer ou passer sur un autre téléphone, colle-le dans « Importer ».</p>'
    +'<b>Exporter</b><textarea id="ex" class="bk" readonly></textarea><button class="p" onclick="cpx()">📋 Copier</button> <button onclick="dl()">⬇ Fichier</button><p id="cm" class="hint"></p>'
    +'<b>Importer</b><textarea id="im" class="bk" placeholder="Colle ici ta sauvegarde"></textarea><button class="p" onclick="imp()">Importer</button> <label class="btn" style="display:inline-block;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer">📁 Depuis un fichier<input type="file" accept=".json,application/json,text/plain" onchange="imf(this)" style="display:none"></label><p id="im2" class="hint"></p>';
   $("ex").value=JSON.stringify({songs:songs,lists:lists});window.scrollTo(0,0)}
@@ -431,7 +434,7 @@ async function flush(){
   if(!col)return;var k;
   for(k in dq){var s=songs.find(function(z){return String(z.id)===k});if(!s){delete dq[k];continue}
     try{await col.doc("s"+k).set(JSON.parse(JSON.stringify(s)));delete dq[k]}catch(e){sy("⚠")}}
-  for(k in rq){try{await col.doc("s"+k).delete();delete rq[k]}catch(e){}}
+  for(k in rq){try{await col.doc("s"+k).set({id:+k,deleted:true,u:Date.now()});delete rq[k];prq()}catch(e){sy("⚠")}}
   if(mq){try{await col.doc("meta").set({last:lastId,lid:lastLid||0,t:lastT});mq=0}catch(e){}}
   if(lq){try{await lcol.doc("all").set({lists:JSON.parse(JSON.stringify(lists))});lq=0}catch(e){}}
 }
@@ -439,24 +442,52 @@ function sy(t){syT=t;var e=$("sy");if(e)e.textContent=t}
 function tmo(p){return Promise.race([p,new Promise(function(_,r){setTimeout(r,10000)})])}
 async function dbInit(){
   try{
-    if(!window.claude||!claude.use)return;
-    var U=await claude.use("user"),D=await claude.use("db");
-    if(!U||!D)return;var id=await U.id();if(!id)return;
-    var c=D.collection("data/users/"+id),lc=D.collection("data/users/"+id+"/lists/x");
-    var snap=await tmo(c.get()),ok=!snap.metadata.fromCache,remote={};
-    snap.docs.forEach(function(d){var x=d.data();if(x&&x.id!=null&&String(d.id).charAt(0)==="s")remote[x.id]=x});
-    var md=snap.docs.find(function(d){return d.id==="meta"});if(md){var m=md.data();if(m&&m.t>lastT){lastId=m.last;lastLid=m.lid||null;lastT=m.t}}
-    Object.keys(remote).forEach(function(k){var r=remote[k],i=songs.findIndex(function(z){return String(z.id)===k});
+    if(!sbOn()||!SBS){sy("");return}
+    sy("↻");
+    var rows=await sbReq("GET","docs?select=key,data"),remote={},tomb={},md=null,ld=null;
+    rows.forEach(function(r){var d=r.data;
+      if(r.key==="meta")md=d;else if(r.key==="all")ld=d;
+      else if(r.key.charAt(0)==="s"&&d&&d.id!=null){if(d.deleted)tomb[d.id]=d.u||0;else remote[d.id]=d}});
+    if(md&&md.t>lastT){lastId=md.last;lastLid=md.lid||null;lastT=md.t}
+    Object.keys(tomb).forEach(function(k){var i=songs.findIndex(function(z){return String(z.id)===k});
+      if(i>=0&&(songs[i].u||0)<tomb[k]){songs.splice(i,1);delete SG[k]}});
+    Object.keys(remote).forEach(function(k){var r=remote[k];
+      if(rq[k]||(tomb[k]&&tomb[k]>(r.u||0)))return;
+      var i=songs.findIndex(function(z){return String(z.id)===k});
       if(i<0){songs.push(r);SG[r.id]=sj(r)}else if((r.u||0)>(songs[i].u||0)){songs[i]=r;SG[r.id]=sj(r)}});
-    if(ok)songs.forEach(function(s){var r=remote[s.id];if(!r||(s.u||0)>(r.u||0))dq[s.id]=1});
+    songs.forEach(function(s){var r=remote[s.id];
+      if(!r&&tomb[s.id]&&tomb[s.id]>=(s.u||0))return;
+      if(!r||(s.u||0)>(r.u||0))dq[s.id]=1});
     persist();
-    var ls=await tmo(lc.doc("all").get());
-    if(!ls.metadata.fromCache){((ls.data()||{}).lists||[]).forEach(function(l){if(!L(l.id))lists.push(l)});try{localStorage.setItem(LK,JSON.stringify(lists))}catch(e){}lq=1}
-    col=c;lcol=lc;sy("☁");
+    if(ld&&ld.lists)ld.lists.forEach(function(l){if(!L(l.id))lists.push(l)});
+    try{localStorage.setItem(LK,JSON.stringify(lists))}catch(e){}
+    lq=1;if(lastT>(md?md.t||0:0))mq=1;
+    col=lcol=sbCol();sy("☁");
     if($("sl")&&!$("q").value)list();else if($("sl"))lk();
-    flush();
-  }catch(e){sy("⚠")}
+    await flush();
+  }catch(e){sy("⚠");throw e}
 }
+var SBS=null;try{SBS=JSON.parse(localStorage.getItem("accords:sb"))}catch(e){}
+function sbOn(){return!!(window.SB&&SB.url&&SB.key)}
+async function sbAuth(path,body){var r=await fetch(SB.url+"/auth/v1/"+path,{method:"POST",headers:{apikey:SB.key,"Content-Type":"application/json"},body:JSON.stringify(body)}),j=await r.json();if(!r.ok)throw new Error(j.msg||j.error_description||j.message||"Erreur");return j}
+function sbSet(j){if(j&&j.access_token){SBS={access_token:j.access_token,refresh_token:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,uid:(j.user&&j.user.id)||(SBS&&SBS.uid),email:(j.user&&j.user.email)||(SBS&&SBS.email)};try{localStorage.setItem("accords:sb",JSON.stringify(SBS))}catch(e){}}}
+async function sbTok(){if(!SBS)throw new Error("Non connecté");if(Date.now()>SBS.exp)sbSet(await sbAuth("token?grant_type=refresh_token",{refresh_token:SBS.refresh_token}));return SBS.access_token}
+async function sbReq(m,path,body,extra){var h={apikey:SB.key,Authorization:"Bearer "+await sbTok(),"Content-Type":"application/json"};if(extra)for(var k in extra)h[k]=extra[k];
+  var r=await fetch(SB.url+"/rest/v1/"+path,{method:m,headers:h,body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return m==="GET"?r.json():null}
+function sbCol(){return{doc:function(k){return{set:function(d){return sbReq("POST","docs?on_conflict=user_id,key",[{user_id:SBS.uid,key:k,data:d,u:d.u||Date.now()}],{Prefer:"resolution=merge-duplicates,return=minimal"})}}}}}
+function syncBox(){
+  if(!sbOn())return '<div class="er"><b>Synchronisation non configurée</b>Renseigne l’adresse et la clé du projet dans le fichier config.js du site.</div>';
+  if(SBS)return '<b>Synchronisation</b><p class="hint">Connecté : '+esc(SBS.email||"")+'</p><button class="p" onclick="syncNow()">↻ Synchroniser maintenant</button> <button onclick="sbOut()">Se déconnecter</button><p id="sm" class="hint">'+(syT==="⚠"?"Dernier envoi en erreur : vérifie ta connexion.":"")+'</p><hr style="border:0;border-top:1px solid var(--line);margin:16px 0">';
+  return '<b>Synchronisation</b><p class="hint">Connecte-toi pour retrouver tes chansons sur tous tes appareils.</p><input id="se" type="email" placeholder="E-mail" autocomplete="username" autocapitalize="none"><input id="sp" type="password" placeholder="Mot de passe (8 caractères minimum)" autocomplete="current-password"><button class="p" onclick="sbIn(0)">Se connecter</button> <button onclick="sbIn(1)">Créer le compte</button><p id="sm" class="hint"></p><hr style="border:0;border-top:1px solid var(--line);margin:16px 0">'}
+async function sbIn(c){var m=$("sm"),e=$("se").value.trim(),p=$("sp").value;if(!e||p.length<8){m.textContent="Indique un e-mail et un mot de passe de 8 caractères minimum.";return}
+  m.textContent="…";
+  try{var j=await sbAuth(c?"signup":"token?grant_type=password",{email:e,password:p});
+    if(!j.access_token){m.textContent="Compte créé. Confirme ton e-mail (lien reçu), puis connecte-toi.";return}
+    sbSet(j);await dbInit();backup()}
+  catch(x){m.textContent=/Invalid login/i.test(x.message)?"E-mail ou mot de passe incorrect.":x.message}}
+function sbOut(){SBS=null;col=lcol=null;try{localStorage.removeItem("accords:sb")}catch(e){}sy("");backup()}
+async function syncNow(){var m=$("sm");m.textContent="…";try{await dbInit();m.textContent="Synchronisé ✓"}catch(x){m.textContent="Échec : "+x.message}}
+window.addEventListener("online",function(){if(SBS)dbInit().catch(function(){})});
 document.addEventListener('visibilitychange',function(){if(document.hidden){clearTimeout(tm);flush()}});
 var eid=0,at=null,AF=['ar','cp','sg','pg','sv','svn','pc','pcn','cc','ccn','br','brn','so','son','it','itn','ly','bp','nt'];
 function fit(a){if(!a)return;a.style.height='auto';a.style.height=Math.max(a.scrollHeight+4,innerHeight*.46)+'px'}
@@ -626,7 +657,7 @@ function dl(){try{var b=new Blob([$("ex").value],{type:"application/json"}),a=do
 function imf(i){var f=i.files&&i.files[0];if(!f)return;var r=new FileReader();r.onload=function(){$("im").value=r.result;imp()};r.readAsText(f)}
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0)navigator.serviceWorker.register("sw.js").catch(function(){});
-list();dbInit();
+list();dbInit().catch(function(){});
 </script>
 </body>
 </html>

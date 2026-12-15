@@ -211,6 +211,9 @@ body.scene .nl{color:#ffd23f}
 <div id="bar" class="bar" hidden></div><div id="bh" onclick="bshow()"><i></i></div>
 <script src="config.js"></script>
 <script>
+console.log("Configuration Supabase :", window.SB);
+console.log("URL :", window.SB?.url);
+console.log("Clé présente :", !!window.SB?.key);
 var KEY="accords:songs", songs=[], mem=null;
 function load(){try{var r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return mem}
 function persist(){mem=songs;try{localStorage.setItem(KEY,JSON.stringify(songs))}catch(e){}}
